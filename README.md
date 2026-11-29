@@ -25,6 +25,8 @@ git clone https://github.com/ChasLui/gcp_free && cd gcp_free && bash start.sh
 cd ~/gcp_free && bash start.sh
 ```
 
+启动后先选项目，再按菜单操作。每一步要输入什么、会看到什么，见 [docs/quickstart.md](docs/quickstart.md) 与 [docs/step-by-step.md](docs/step-by-step.md)。
+
 ## 环境要求
 
 - 已安装 Google Cloud SDK（`gcloud`）
@@ -73,7 +75,15 @@ docker run --rm -it -v ~/.config/gcloud:/root/.config/gcloud gcp-free
 
 ## 文档
 
-根目录这份 README 只覆盖上手。原理与逐条命令说明在 [`docs/`](docs/README.md)：
+根目录这份 README 只覆盖上手。更细的说明在 [`docs/`](docs/README.md)：
+
+### 照着做
+
+- [docs/quickstart.md](docs/quickstart.md)：十分钟跑通，建实例、装 dae、加流量保护
+- [docs/step-by-step.md](docs/step-by-step.md)：按屏幕顺序走一遍，每步说明要输入什么、会看到什么
+- [docs/troubleshooting.md](docs/troubleshooting.md)：按报错原文查原因与处理
+
+### 想弄懂原理
 
 - [docs/gcp-py.md](docs/gcp-py.md)：每个菜单命令与子命令的调用细节和设计取舍
 - [docs/scripts.md](docs/scripts.md)：四个远端脚本改了什么，流量口径怎么算
