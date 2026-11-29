@@ -15,6 +15,22 @@ if [[ $FETCH == 1 ]]; then
       > cdnip.d/fastly.txt
 fi
 
+check_shard() {
+  local file=$1 minimum=$2
+  if ! awk -v min="$minimum" '
+    /^([0-9]{1,3}\.){3}[0-9]{1,3}\/(3[0-2]|[12]?[0-9])$/ { count++; next }
+    { bad = 1 }
+    END { exit (bad || count < min) }
+  ' "$file"; then
+    echo "[错误] 分片 $file 含有非 CIDR 行，或行数少于 $minimum。" >&2
+    exit 1
+  fi
+}
+
+check_shard cdnip.d/akamai.txt 19
+check_shard cdnip.d/cloudflare.txt 10
+check_shard cdnip.d/fastly.txt 10
+
 awk '{ print }' cdnip.d/akamai.txt cdnip.d/cloudflare.txt cdnip.d/fastly.txt > cdnip.txt
 
 if ! command -v go > /dev/null 2>&1; then

@@ -179,6 +179,8 @@ crontab 追加两条：
 
 Akamai 没有可靠的机器源：官方 CIDR 压缩包只覆盖 19 条中的 6 条，AS20940 的 announced prefixes 有近 4000 条且语义不同。因此这一份保持人工更新，其余两份交给自动任务。
 
+生成前逐片校验：每行必须是 `a.b.c.d/0-32` 形式，且 Akamai 至少 19 行、另两片至少 10 行。上游返回被截断的列表时脚本直接失败，不会把缩水的网段写进 `cdnip.txt`。
+
 **自动化**：`.github/workflows/geoip.yml` 每周一 03:17 UTC 跑一次 `--fetch` 全流程，`sha256sum -c` 自检通过后，有变化就提交并推回 `master`，没变化直接结束。`workflow_dispatch` 可手动触发。bot 推送不会触发 `ci.yml`（GitHub 对 `GITHUB_TOKEN` 触发的 `push` 抑制工作流），所以这个 workflow 自己做了校验。fork 仓库的定时任务默认关闭，需要在 Actions 页面手动启用。
 
 同一个 `cdnip.txt` 有两个消费点：菜单 `[4]` 的出站拒绝规则，以及 `geoip.dat` 里的 `cdnip` 类别。改分片后两者都会跟着变，不需要分别处理。
