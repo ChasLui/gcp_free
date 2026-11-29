@@ -482,7 +482,7 @@ download_dae() {
         rm -f dae-linux-"$MACHINE".zip.dgst
         exit 1
     fi
-    remote_sha256=$(cat ./dae-linux-"$MACHINE".zip.dgst | awk -F "./dae-linux-$MACHINE.zip" 'NR==3' | awk '{print $1}')
+    remote_sha256=$(awk -F "./dae-linux-$MACHINE.zip" 'NR==3' ./dae-linux-"$MACHINE".zip.dgst | awk '{print $1}')
     if [ "$local_sha256" != "$remote_sha256" ]; then
         echo_red "error: The checksum of the downloaded file does not match!"
         echo_red "Local SHA256: $local_sha256"
