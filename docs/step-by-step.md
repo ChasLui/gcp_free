@@ -11,6 +11,8 @@ cd gcp_free
 bash start.sh
 ```
 
+文中的终端输出是示意：`project-xxxx`、`34.xxx.xxx.xxx`、可用区名都是占位符，颜色码已去掉。比对时认关键行即可。
+
 首次运行会启用 API、准备依赖、写入 `.gcp_free_initialized`。之后每次启动只执行 `gcp.py`。
 
 看到的第一屏：
