@@ -1,4 +1,5 @@
 import getpass
+import json
 import os
 import shutil
 import subprocess
@@ -198,12 +199,11 @@ def create_instance(project_id, zone, os_config, instance_name="free-tier-vm"):
         )
 
         print("请求已发送，正在等待操作完成... (约 30-60 秒)")
-        operation_client = compute_v1.ZoneOperationsClient()
-        operation = operation_client.wait(
-            project=project_id,
-            zone=zone,
-            operation=operation.name,
-        )
+        operation = wait_for_operation(project_id, zone, operation.name)
+
+        if operation is None:
+            print_warning("网络中断，无法确认创建结果。稍后用菜单 [2] 刷新实例列表。")
+            return
 
         if operation.error:
             print("创建失败:", operation.error)
@@ -282,9 +282,17 @@ def select_instance(project_id):
         print("输入无效，请重试。")
 
 
-def wait_for_operation(project_id, zone, operation_name):
+def wait_for_operation(project_id, zone, operation_name, attempts=5, retry_delay=5):
     operation_client = compute_v1.ZoneOperationsClient()
-    return operation_client.wait(project=project_id, zone=zone, operation=operation_name)
+    for attempt in range(1, attempts + 1):
+        try:
+            return operation_client.wait(project=project_id, zone=zone, operation=operation_name)
+        except Exception as e:
+            if attempt == attempts:
+                print_warning(f"等待操作失败（{attempt}/{attempts}）: {e}")
+                return None
+            print_warning(f"等待操作中断（{attempt}/{attempts}）: {e}，{retry_delay} 秒后重试 ...")
+            time.sleep(retry_delay)
 
 
 def reroll_cpu_loop(project_id, instance_info):
@@ -305,7 +313,9 @@ def reroll_cpu_loop(project_id, instance_info):
         if current_inst.status != "RUNNING":
             print_info(f"正在启动虚拟机 {instance_name}...")
             op = instance_client.start(project=project_id, zone=zone, instance=instance_name)
-            wait_for_operation(project_id, zone, op.name)
+            if wait_for_operation(project_id, zone, op.name) is None:
+                print_warning("网络中断，无法确认启动结果。稍后重跑菜单 [3] 继续。")
+                return
             print_info("虚拟机已通电，正在等待系统初始化...")
 
         current_platform = "Unknown CPU Platform"
@@ -340,7 +350,9 @@ def reroll_cpu_loop(project_id, instance_info):
         print_warning(f"结果不满意 ({current_platform})。准备重置...")
         print_info(f"正在关停虚拟机 {instance_name}...")
         op = instance_client.stop(project=project_id, zone=zone, instance=instance_name)
-        wait_for_operation(project_id, zone, op.name)
+        if wait_for_operation(project_id, zone, op.name) is None:
+            print_warning("网络中断，无法确认关机结果。稍后重跑菜单 [3] 继续。")
+            return
         attempt_counter += 1
         time.sleep(2)
 
@@ -498,7 +510,10 @@ def delete_disks_if_needed(project_id, zone, disk_names):
     for disk_name in disk_names:
         try:
             operation = disk_client.delete(project=project_id, zone=zone, disk=disk_name)
-            wait_for_operation(project_id, zone, operation.name)
+            if wait_for_operation(project_id, zone, operation.name) is None:
+                print_warning(f"网络中断，无法确认磁盘删除结果: {disk_name}")
+                all_ok = False
+                continue
             print_success(f"已删除磁盘: {disk_name}")
         except Exception as e:
             if is_not_found_error(e):
@@ -536,7 +551,9 @@ def delete_free_resources(project_id, instance_info):
     print_info("正在删除实例...")
     try:
         operation = instance_client.delete(project=project_id, zone=zone, instance=instance_name)
-        wait_for_operation(project_id, zone, operation.name)
+        if wait_for_operation(project_id, zone, operation.name) is None:
+            print_warning("网络中断，无法确认删除结果。请稍后用菜单 [2] 检查。")
+            return False
         print_success("实例已删除。")
     except Exception as e:
         if is_not_found_error(e):
@@ -707,6 +724,83 @@ def select_traffic_monitor_script():
         print("输入无效，请重试。")
 
 
+
+def run_gcloud(arguments):
+    return subprocess.run(["gcloud", *arguments], capture_output=True, text=True)
+
+
+def get_billing_account_id(project_id):
+    result = run_gcloud(["billing", "projects", "describe", project_id, "--format=value(billingAccountName)"])
+    if result.returncode != 0:
+        print_warning(f"查询结算账号失败: {result.stderr.strip()}")
+        return None
+    billing_name = result.stdout.strip()
+    if not billing_name:
+        print_warning("当前项目未关联结算账号，无法创建预算提醒。")
+        return None
+    return billing_name.split("/")[-1]
+
+
+def find_budget(billing_account_id, display_name):
+    result = run_gcloud(["billing", "budgets", "list", f"--billing-account={billing_account_id}", "--format=json"])
+    if result.returncode != 0:
+        return None
+    try:
+        budgets = json.loads(result.stdout or "[]")
+    except json.JSONDecodeError:
+        return None
+    for budget in budgets:
+        if budget.get("displayName") == display_name:
+            return budget
+    return None
+
+
+def configure_budget_alert(project_id):
+    print("\n------------------------------------------------")
+    print_info("正在查询项目关联的结算账号 ...")
+    billing_account_id = get_billing_account_id(project_id)
+    if not billing_account_id:
+        return
+
+    display_name = f"gcp-free-{project_id}"
+    amount = input("请输入预算金额（留空默认 1，币种跟随结算账号）: ").strip() or "1"
+    try:
+        float(amount)
+    except ValueError:
+        print_warning("预算金额必须是数字。")
+        return
+
+    print_info("正在启用 Cloud Billing Budget API ...")
+    run_gcloud(["services", "enable", "billingbudgets.googleapis.com", f"--project={project_id}"])
+
+    existing = find_budget(billing_account_id, display_name)
+    if existing:
+        confirm = input(f"已存在同名预算 {display_name}，删除后重建? (y/N): ").strip().lower()
+        if confirm != "y":
+            print_info("保留现有预算，未做修改。")
+            return
+        run_gcloud(["billing", "budgets", "delete", existing["name"], "--quiet"])
+
+    result = run_gcloud(
+        [
+            "billing",
+            "budgets",
+            "create",
+            f"--billing-account={billing_account_id}",
+            f"--display-name={display_name}",
+            f"--budget-amount={amount}",
+            "--threshold-rule=percent=0.01",
+            "--threshold-rule=percent=0.5",
+            "--threshold-rule=percent=1",
+        ]
+    )
+    if result.returncode != 0:
+        print_warning(f"创建预算失败: {result.stderr.strip()}")
+        return
+    print_success(f"预算 {display_name} 已创建：每月 {amount}，达到 1%、50%、100% 时发邮件提醒。")
+    print_info("提醒发给结算账号的 Billing Account Administrator / User 角色；预算只发提醒，不限额、不停机。")
+
+
 def deploy_dae_config(project_id, instance_info, remote_config):
     local_config = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.dae")
     if not os.path.isfile(local_config):
@@ -783,71 +877,77 @@ def main():
         print("[7] 上传 config.dae 并启用 dae")
         print("[8] 安装流量监控脚本（仅适配 Debian）")
         print("[9] 删除当前免费资源")
+        print("[10] 设置预算提醒")
         print("[0] 退出")
         choice = input("请输入数字选择: ").strip()
 
-        if choice == "1":
-            zone = select_zone(project_id)
-            os_config = select_os_image()
-            create_instance(project_id, zone, os_config)
-        elif choice == "2":
-            current_instance = select_instance(project_id)
-        elif choice == "3":
-            if not current_instance:
+        try:
+            if choice == "1":
+                zone = select_zone(project_id)
+                os_config = select_os_image()
+                create_instance(project_id, zone, os_config)
+            elif choice == "2":
                 current_instance = select_instance(project_id)
-            if current_instance:
-                reroll_cpu_loop(project_id, current_instance)
-        elif choice == "4":
-            if not current_instance:
-                current_instance = select_instance(project_id)
-            if current_instance:
-                network = current_instance.get("network") or "global/networks/default"
-                configure_firewall(project_id, network)
-        elif choice == "5":
-            if not current_instance:
-                current_instance = select_instance(project_id)
-            if current_instance:
-                if not remote_config:
-                    remote_config = pick_remote_method()
-                if remote_config:
-                    run_remote_script(project_id, current_instance, "apt", remote_config)
-        elif choice == "6":
-            if not current_instance:
-                current_instance = select_instance(project_id)
-            if current_instance:
-                if not remote_config:
-                    remote_config = pick_remote_method()
-                if remote_config:
-                    run_remote_script(project_id, current_instance, "dae", remote_config)
-        elif choice == "7":
-            if not current_instance:
-                current_instance = select_instance(project_id)
-            if current_instance:
-                if not remote_config:
-                    remote_config = pick_remote_method()
-                if remote_config:
-                    deploy_dae_config(project_id, current_instance, remote_config)
-        elif choice == "8":
-            if not current_instance:
-                current_instance = select_instance(project_id)
-            if current_instance:
-                script_key = select_traffic_monitor_script()
-                if script_key:
+            elif choice == "3":
+                if not current_instance:
+                    current_instance = select_instance(project_id)
+                if current_instance:
+                    reroll_cpu_loop(project_id, current_instance)
+            elif choice == "4":
+                if not current_instance:
+                    current_instance = select_instance(project_id)
+                if current_instance:
+                    network = current_instance.get("network") or "global/networks/default"
+                    configure_firewall(project_id, network)
+            elif choice == "5":
+                if not current_instance:
+                    current_instance = select_instance(project_id)
+                if current_instance:
                     if not remote_config:
                         remote_config = pick_remote_method()
                     if remote_config:
-                        run_remote_script(project_id, current_instance, script_key, remote_config)
-        elif choice == "9":
-            if not current_instance:
-                current_instance = select_instance(project_id)
-            if current_instance:
-                if delete_free_resources(project_id, current_instance):
-                    current_instance = None
-        elif choice == "0":
-            print("已退出。")
-            break
-        else:
-            print("输入无效，请重试。")
+                        run_remote_script(project_id, current_instance, "apt", remote_config)
+            elif choice == "6":
+                if not current_instance:
+                    current_instance = select_instance(project_id)
+                if current_instance:
+                    if not remote_config:
+                        remote_config = pick_remote_method()
+                    if remote_config:
+                        run_remote_script(project_id, current_instance, "dae", remote_config)
+            elif choice == "7":
+                if not current_instance:
+                    current_instance = select_instance(project_id)
+                if current_instance:
+                    if not remote_config:
+                        remote_config = pick_remote_method()
+                    if remote_config:
+                        deploy_dae_config(project_id, current_instance, remote_config)
+            elif choice == "8":
+                if not current_instance:
+                    current_instance = select_instance(project_id)
+                if current_instance:
+                    script_key = select_traffic_monitor_script()
+                    if script_key:
+                        if not remote_config:
+                            remote_config = pick_remote_method()
+                        if remote_config:
+                            run_remote_script(project_id, current_instance, script_key, remote_config)
+            elif choice == "9":
+                if not current_instance:
+                    current_instance = select_instance(project_id)
+                if current_instance:
+                    if delete_free_resources(project_id, current_instance):
+                        current_instance = None
+            elif choice == "10":
+                configure_budget_alert(project_id)
+            elif choice == "0":
+                print("已退出。")
+                break
+            else:
+                print("输入无效，请重试。")
+        except Exception as e:
+            print_warning(f"本次操作中止: {e}")
 
 
 if __name__ == "__main__":

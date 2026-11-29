@@ -20,6 +20,7 @@ if [[ ! -f "$INIT_MARKER" ]]; then
   echo "[初始化] 正在启用所需的 GCP API..."
   gcloud services enable cloudresourcemanager.googleapis.com
   gcloud services enable compute.googleapis.com
+  gcloud services enable billingbudgets.googleapis.com
   touch "$INIT_MARKER"
 fi
 

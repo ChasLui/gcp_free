@@ -42,7 +42,7 @@ flowchart LR
 | 步骤 | 命令 | 目的 |
 | --- | --- | --- |
 | 1 | 检查 `gcloud` 与 `uv` | 缺任何一个就退出，避免半初始化 |
-| 2 | `gcloud services enable cloudresourcemanager.googleapis.com compute.googleapis.com` | 打开项目 API，否则 SDK 调用报 403 |
+| 2 | `gcloud services enable cloudresourcemanager.googleapis.com compute.googleapis.com billingbudgets.googleapis.com` | 打开项目 API，否则 SDK 或 `gcloud billing` 调用报 403 |
 | 3 | `touch .gcp_free_initialized` | 初始化幂等标记 |
 | 4 | `exec uv run --no-project --with-requirements requirements.txt python gcp.py` | uv 解析依赖并执行；`exec` 让信号直达 Python |
 
@@ -70,7 +70,7 @@ gcloud auth application-default login
 | 未登录 ADC | 启动时报缺少凭据 |
 | 已登录但项目配额或权限不足 | 对应 API 调用抛 403 或 429，由 `gcp.py` 的 `try/except` 打印 |
 
-`gcloud` 只用于 `ssh`、`scp` 与启用 API，不参与业务请求。所以 Cloud Shell 里天然可用，本机需要单独装 SDK。
+`gcloud` 用于 `ssh`、`scp`、启用 API，以及 `gcloud billing` 的预算管理，不参与计算资源请求。所以 Cloud Shell 里天然可用，本机需要单独装 SDK。
 
 ## 控制面调用
 

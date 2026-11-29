@@ -35,6 +35,7 @@
 | 7 | 上传 config.dae 并启用 dae | 是 | 是 |
 | 8 | 安装流量监控脚本（仅适配 Debian） | 是 | 是 |
 | 9 | 删除当前免费资源 | 是 | 否 |
+| 10 | 设置预算提醒 | 否 | 否 |
 | 0 | 退出 | 否 | 否 |
 
 两条状态被缓存：`current_instance` 保存当前实例的名称、区域、网络、内外网 IP 与 CPU 平台；`remote_config` 保存远程执行方式与 SSH 参数。
@@ -299,6 +300,28 @@ rm -f /tmp/config.dae
 
 ---
 
+## [10] 设置预算提醒
+
+`configure_budget_alert()` 通过 `gcloud billing` 在结算账号上建一条月度预算。流程：
+
+1. `gcloud billing projects describe PROJECT --format=value(billingAccountName)` 取项目关联的结算账号，取末段作为 account id。
+2. 询问预算金额。留空为 1，币种跟随结算账号。
+3. `gcloud services enable billingbudgets.googleapis.com`。命令幂等。
+4. `gcloud billing budgets list --format=json` 查同名预算（`gcp-free-<project_id>`）。存在时询问是否删除重建。
+5. `gcloud billing budgets create` 建预算，三条阈值规则：1%、50%、100%。
+
+**为什么用 gcloud 而不是 Billing Budgets SDK**：`gcloud billing` 子命令已覆盖创建、查询、删除。`requirements.txt` 不变，不加 Python 依赖。
+
+**提醒发到哪里**：默认收件人是结算账号上具备 Billing Account Administrator 或 Billing Account User 角色的用户。没有这两个角色就收不到邮件，需先在控制台 IAM 里加。
+
+**预算不是限额**：GCP 预算只发提醒，不阻止消费。金额设 1 的作用是任何零星扣费都会越线报警。账单数据每天更新数次，提醒不是实时的。
+
+**为什么阈值从 1% 起**：1 美元预算的 1% 是 0.01 美元，用来尽早发现零星扣费。50% 与 100% 是主提醒。
+
+**失败路径**：查不到结算账号时直接返回；创建失败打印 stderr，常见原因是 API 刚启用未传播，或当前账号没有该结算账号的预算权限。
+
+---
+
 ## [0] 退出
 
 打印「已退出。」并跳出主循环。
@@ -395,7 +418,11 @@ URL 前缀由 `GITHUB_RAW_BASE` 拼出，默认 `https://raw.githubusercontent.c
 | 防火墙规则已存在 | 打印警告，不视为失败 |
 | 删除时资源不存在 | 跳过，继续下一步 |
 | 远程脚本非零退出 | 打印退出码，返回 `False`，不中断菜单 |
+| 等待 operation 期间网络或代理中断 | 每次等待最多重试 5 次，间隔 5 秒；仍失败时打印警告并回到主菜单 |
 | `Ctrl+C` | 捕获 `KeyboardInterrupt`，打印「用户终止」后正常退出 |
-| 其他未捕获异常 | 打印异常与堆栈，退出 |
+| 任一菜单项抛异常 | 打印警告，回到主菜单，不退出程序 |
+| 启动阶段（选项目）异常 | 打印异常与堆栈，退出 |
 
 **为什么远程脚本失败不退出程序**：一次网络抖动不该让用户重选项目、重选实例、重选区域。失败信息保留在终端，用户可以重试单条菜单。
+
+**为什么菜单异常不退出程序**：同上。重试耗尽后 operation 状态未知，重跑同一菜单即可，菜单 3 会先读实例状态再决定是否启动。
