@@ -1,5 +1,7 @@
 #!/bin/bash
 
+set -euo pipefail
+
 # ==========================================
 # 流量监控自动部署脚本
 # 功能：
@@ -15,7 +17,7 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 # 2. 自动获取默认网卡名称
-INTERFACE=$(ip route | grep default | awk '{print $5}' | head -n1)
+INTERFACE=$(ip -4 route show default | awk 'NR==1 {print $5}') || true
 
 if [ -z "$INTERFACE" ]; then
     echo "错误：无法自动检测到网卡名称，请手动修改脚本中的 INTERFACE 变量。"
@@ -32,7 +34,7 @@ apt-get install vnstat bc -y
 # 4. 配置并启动 vnStat
 echo "--> 配置 vnStat..."
 # 尝试添加接口
-if ! vnstat --add -i "$INTERFACE" 2>/dev/null; then
+if ! vnstat --add -i "$INTERFACE" 2> /dev/null; then
     echo "    (接口可能已存在，跳过添加)"
 fi
 
@@ -41,11 +43,11 @@ systemctl restart vnstat
 
 # 等待服务启动并生成初始数据库
 sleep 5
-vnstat -i "$INTERFACE" > /dev/null 2>&1
+vnstat -i "$INTERFACE" > /dev/null 2>&1 || true
 
 # 5. 生成监控脚本 (/root/check_traffic.sh)
 echo "--> 生成监控脚本 /root/check_traffic.sh..."
-cat > /root/check_traffic.sh <<EOF
+cat > /root/check_traffic.sh << EOF
 #!/bin/bash
 
 # 强制使用标准区域设置
@@ -125,7 +127,7 @@ EOF
 
 # 6. 生成重置脚本 (/root/reset_network.sh)
 echo "--> 生成重置脚本 /root/reset_network.sh..."
-cat > /root/reset_network.sh <<EOF
+cat > /root/reset_network.sh << EOF
 #!/bin/bash
 
 RESET_LOG="/var/log/network_reset.log"
@@ -173,7 +175,7 @@ chmod +x /root/reset_network.sh
 
 # 8. 设置定时任务
 echo "--> 更新 Crontab 定时任务..."
-crontab -l > /tmp/cron_bk 2>/dev/null
+crontab -l > /tmp/cron_bk 2> /dev/null || true
 
 # 清理旧任务，防止重复
 sed -i '/check_traffic.sh/d' /tmp/cron_bk

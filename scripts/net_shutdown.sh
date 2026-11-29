@@ -1,5 +1,7 @@
 #!/bin/bash
 
+set -euo pipefail
+
 # ==========================================
 # 流量监控自动部署脚本 (关机版)
 # 功能：
@@ -15,7 +17,7 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 # 2. 自动获取默认网卡名称
-INTERFACE=$(ip route | grep default | awk '{print $5}' | head -n1)
+INTERFACE=$(ip -4 route show default | awk 'NR==1 {print $5}') || true
 
 if [ -z "$INTERFACE" ]; then
     echo "错误：无法自动检测到网卡名称，请手动修改脚本中的 INTERFACE 变量。"
@@ -31,7 +33,7 @@ apt-get install vnstat bc -y
 
 # 4. 配置并启动 vnStat
 echo "--> 配置 vnStat..."
-if ! vnstat --add -i "$INTERFACE" 2>/dev/null; then
+if ! vnstat --add -i "$INTERFACE" 2> /dev/null; then
     echo "    (接口可能已存在，跳过添加)"
 fi
 
@@ -40,11 +42,11 @@ systemctl restart vnstat
 
 # 等待服务启动并生成初始数据库
 sleep 5
-vnstat -i "$INTERFACE" > /dev/null 2>&1
+vnstat -i "$INTERFACE" > /dev/null 2>&1 || true
 
 # 5. 生成监控脚本 (/root/check_traffic.sh)
 echo "--> 生成监控脚本 /root/check_traffic.sh..."
-cat > /root/check_traffic.sh <<EOF
+cat > /root/check_traffic.sh << EOF
 #!/bin/bash
 
 # 强制使用标准区域设置
@@ -68,10 +70,11 @@ if [ "\$(id -u)" -ne 0 ]; then
 fi
 
 # 获取流量数据 (强制使用 'b' 参数获取字节单位)
+# 输出格式: 1;iface;today_ts;today_rx;today_tx;...;month_ts;month_rx;month_tx;...
 VNSTAT_RAW=\$(vnstat -i "\$INTERFACE" --oneline b 2>/dev/null)
 
-# 提取出站流量 (TX)，第 5 个字段
-TX_BYTES=\$(echo "\$VNSTAT_RAW" | cut -d ';' -f 5)
+# 提取出站流量 (TX)，第 10 个字段 = 当月 TX
+TX_BYTES=\$(echo "\$VNSTAT_RAW" | cut -d ';' -f 10)
 
 # 如果获取失败或为空，默认为 0
 if [[ -z "\$TX_BYTES" ]]; then
@@ -135,7 +138,7 @@ chmod +x /root/check_traffic.sh
 
 # 8. 设置定时任务
 echo "--> 更新 Crontab 定时任务..."
-crontab -l > /tmp/cron_bk 2>/dev/null
+crontab -l > /tmp/cron_bk 2> /dev/null || true
 
 # 清理所有旧任务 (包括 check_traffic 和 reset_network)
 sed -i '/check_traffic.sh/d' /tmp/cron_bk

@@ -8,12 +8,12 @@ VENV_DIR="${SCRIPT_DIR}/.venv"
 INIT_MARKER="${SCRIPT_DIR}/.gcp_free_initialized"
 
 if [[ ! -f "$INIT_MARKER" ]]; then
-  if ! command -v gcloud >/dev/null 2>&1; then
+  if ! command -v gcloud > /dev/null 2>&1; then
     echo "[错误] 未找到 gcloud，请先安装 Google Cloud SDK。" >&2
     exit 1
   fi
 
-  if ! command -v python3 >/dev/null 2>&1; then
+  if ! command -v python3 > /dev/null 2>&1; then
     echo "[错误] 未找到 python3，请先安装 Python 3。" >&2
     exit 1
   fi
@@ -37,7 +37,7 @@ if [[ ! -f "$INIT_MARKER" ]]; then
 
   # shellcheck disable=SC1091
   source "$VENV_DIR/bin/activate"
-  python -m pip install google-cloud-compute google-cloud-resource-manager
+  python -m pip install -r "${SCRIPT_DIR}/requirements.txt"
 
   touch "$INIT_MARKER"
 else

@@ -4,22 +4,22 @@ set -e
 
 ## Color
 echo_red() {
-  printf '\033[31m%s\033[0m\n' "$*"
+    printf '\033[31m%s\033[0m\n' "$*"
 }
 echo_red_bold() {
-  printf "\033[1;31m%s\033[0m\n" "$1"
+    printf "\033[1;31m%s\033[0m\n" "$1"
 }
 echo_yellow() {
-  printf '\033[33m%s\033[0m\n' "$*"
+    printf '\033[33m%s\033[0m\n' "$*"
 }
 echo_yellow_bold() {
-  printf "\033[1;33m%s\033[0m\n" "$1"
+    printf "\033[1;33m%s\033[0m\n" "$1"
 }
 echo_green() {
-  printf '\033[32m%s\033[0m\n' "$*"
+    printf '\033[32m%s\033[0m\n' "$*"
 }
 echo_green_bold() {
-  printf "\033[1;32m%s\033[0m\n" "$1"
+    printf "\033[1;32m%s\033[0m\n" "$1"
 }
 
 ## Check System
@@ -88,6 +88,7 @@ if [ -n "$tool_need" ]; then
 fi
 
 echo_dae() {
+    # shellcheck disable=SC2016
     echo '
    __| | __ _  ___       Copyright (C) REAL_YEAR@daeuniverse
   / _` |/ _` |/ _ \      https://github.com/daeuniverse/dae
@@ -139,7 +140,7 @@ get_download_urls() {
         bash_completion_url="https://cdn.jsdelivr.net/gh/daeuniverse/dae@$latest_version/install/shell-completion/dae.bash"
         zsh_completion_url="https://cdn.jsdelivr.net/gh/daeuniverse/dae@$latest_version/install/shell-completion/dae.zsh"
         fish_completion_url="https://cdn.jsdelivr.net/gh/daeuniverse/dae@$latest_version/install/shell-completion/dae.fish"
-        geoip_url="https://github.com/fatekey/gcp_free/raw/master/geoip.dat"
+        geoip_url="https://github.com/${GCP_FREE_REPO:-ChasLui/gcp_free}/raw/master/geoip.dat"
         geosite_url="https://cdn.jsdelivr.net/gh/v2rayA/dist-v2ray-rules-dat/geosite.dat"
     else
         systemd_service_url="https://github.com/daeuniverse/dae/raw/$latest_version/install/dae.service"
@@ -150,7 +151,7 @@ get_download_urls() {
         bash_completion_url="https://github.com/daeuniverse/dae/raw/$latest_version/install/shell-completion/dae.bash"
         zsh_completion_url="https://github.com/daeuniverse/dae/raw/$latest_version/install/shell-completion/dae.zsh"
         fish_completion_url="https://github.com/daeuniverse/dae/raw/$latest_version/install/shell-completion/dae.fish"
-        geoip_url="https://github.com/fatekey/gcp_free/raw/master/geoip.dat"
+        geoip_url="https://github.com/${GCP_FREE_REPO:-ChasLui/gcp_free}/raw/master/geoip.dat"
         geosite_url="https://github.com/v2rayA/dist-v2ray-rules-dat/raw/master/geosite.dat"
     fi
 }
@@ -175,7 +176,7 @@ download_systemd_service() {
 
 install_systemd_service() {
     echo_green "Installing/updating systemd service..."
-    sed 's|usr/bin|usr/local/bin|g' < "$systemd_service_temp_dir"/dae.service | sed 's|etc|usr/local/etc|g' | tee /etc/systemd/system/dae.service
+    sed 's|usr/bin|usr/local/bin|g' <"$systemd_service_temp_dir"/dae.service | sed 's|etc|usr/local/etc|g' | tee /etc/systemd/system/dae.service
     systemctl daemon-reload
     echo_green "Systemd service installed/updated."
     rm -rf "$systemd_service_temp_dir"
@@ -193,7 +194,7 @@ download_openrc_service() {
 
 install_openrc_service() {
     echo_green "Installing/updating OpenRC service..."
-    tee /etc/init.d/dae < "$openrc_service_temp_dir"/dae-openrc.sh
+    tee /etc/init.d/dae <"$openrc_service_temp_dir"/dae-openrc.sh
     chmod +x /etc/init.d/dae
     echo_green "OpenRC service installed/updated"
     rm -rf "$openrc_service_temp_dir"
@@ -274,17 +275,17 @@ compare_version() {
         exit 1
     fi
     if [ "$latest_version" = "$current_version" ]; then
-        compare_status=0            # Don't need update
-    elif  [ "$(echo "$current_version" | grep -Eo "v[0-9]+\.[0-9]+\.[0-9]+" )" = "$(echo "$latest_version" | grep -Eo "v[0-9]+\.[0-9]+\.[0-9]+")" ]; then
+        compare_status=0 # Don't need update
+    elif [ "$(echo "$current_version" | grep -Eo "v[0-9]+\.[0-9]+\.[0-9]+")" = "$(echo "$latest_version" | grep -Eo "v[0-9]+\.[0-9]+\.[0-9]+")" ]; then
         if ! echo "$latest_version" | grep -q -E 'rc'; then
-            compare_status=2        # Local version is less than remote version
+            compare_status=2 # Local version is less than remote version
         fi
     elif [ "$(printf '%s\n' "$current_version" "$latest_version" | sort -V | head -n1)" = "$current_version" ]; then
-        compare_status=2            # Local version is less than remote version
+        compare_status=2 # Local version is less than remote version
     elif [ "$(printf '%s\n' "$current_version" "$latest_version" | sort -rV | head -n1)" = "$current_version" ]; then
-        compare_status=1            # Local version is greater than remote version
+        compare_status=1 # Local version is greater than remote version
     else
-        compare_status=2            # Local version is less than remote version
+        compare_status=2 # Local version is less than remote version
     fi
 }
 
@@ -337,9 +338,9 @@ check_arch() {
         if [ "$AMD64" = 'yes' ] && [ "$is_virt" = 'yes' ]; then
             MACHINE='x86_64'
         elif [ "$AMD64" = 'yes' ]; then
-            if [ -n "$(grep avx2 /proc/cpuinfo)" ]; then
+            if grep -q avx2 /proc/cpuinfo; then
                 MACHINE='x86_64_v3_avx2'
-            elif [ -n "$(grep sse /proc/cpuinfo)" ]; then
+            elif grep -q sse /proc/cpuinfo; then
                 MACHINE='x86_64_v2_sse'
             else
                 MACHINE='x86_64'
@@ -373,7 +374,7 @@ download_geoip() {
         exit 1
     fi
     geoip_local_sha256=$(SHA256SUM "$geoip_temp_dir"/geoip.dat)
-    geoip_remote_sha256=$(awk -F ' ' '{print $1}' < "$geoip_temp_dir"/geoip.dat.sha256sum)
+    geoip_remote_sha256=$(awk -F ' ' '{print $1}' <"$geoip_temp_dir"/geoip.dat.sha256sum)
     if [ "$geoip_local_sha256" != "$geoip_remote_sha256" ]; then
         echo_red "error: The checksum of the downloaded GeoIP database does not match!"
         echo_red "Local SHA256: $geoip_local_sha256"
@@ -406,7 +407,7 @@ download_geosite() {
         exit 1
     fi
     geosite_local_sha256=$(SHA256SUM "$geosite_temp_dir"/geosite.dat)
-    geosite_remote_sha256=$(awk -F ' ' '{print $1}' < "$geosite_temp_dir"/geosite.dat.sha256sum)
+    geosite_remote_sha256=$(awk -F ' ' '{print $1}' <"$geosite_temp_dir"/geosite.dat.sha256sum)
     if [ "$geosite_local_sha256" != "$geosite_remote_sha256" ]; then
         echo_red "error: The checksum of the downloaded GeoSite database does not match!"
         echo_red "Local SHA256: $geosite_local_sha256"

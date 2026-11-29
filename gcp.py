@@ -12,11 +12,11 @@ try:
 except ImportError:
     print("【错误】缺少必要的 Python 库。")
     print("请先在终端运行以下命令安装：")
-    print("pip install google-cloud-compute google-cloud-resource-manager")
+    print("pip install -r requirements.txt")
     sys.exit(1)
 
-GITHUB_REPO = "fatekey/gcp_free"
-GITHUB_BRANCH = "master"
+GITHUB_REPO = os.environ.get("GCP_FREE_REPO", "ChasLui/gcp_free")
+GITHUB_BRANCH = os.environ.get("GCP_FREE_BRANCH", "master")
 GITHUB_RAW_BASE = f"https://raw.githubusercontent.com/{GITHUB_REPO}/{GITHUB_BRANCH}"
 GITHUB_RAW_SCRIPTS_BASE = f"{GITHUB_RAW_BASE}/scripts"
 REMOTE_SCRIPT_URLS = {
@@ -516,7 +516,7 @@ def delete_free_resources(project_id, instance_info):
     print("\n------------------------------------------------")
     print("即将删除以下资源（可以重新创建免费资源）：")
     print(f"- 实例: {instance_name} ({zone})")
-    print(f"- 相关磁盘（如仍存在）")
+    print("- 相关磁盘（如仍存在）")
     print(f"- 防火墙规则: {', '.join(FIREWALL_RULES_TO_CLEAN)}")
     confirm = input("请输入 DELETE 确认删除: ").strip()
     if confirm != "DELETE":
