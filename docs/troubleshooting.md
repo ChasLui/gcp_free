@@ -85,7 +85,7 @@
 
 | 你看到 | 原因 | 处理 |
 | --- | --- | --- |
-| geoip workflow 两个月没跑 | GitHub 在公开仓库 60 天无活动后停用定时任务 | Actions 页面重新启用 |
+| geoip workflow 两个月没跑 | GitHub 在公开仓库 60 天无活动后停用定时任务；keepalive 只在 workflow 还能运行时才起作用 | Actions 页面重新启用；此后 45 天无提交时 workflow 自行空提交续命 |
 | bot 提交后 CI 没跑 | `GITHUB_TOKEN` 触发的 push 不触发其他工作流 | 预期行为，workflow 自己做 `sha256sum -c` |
 | `[错误] 分片 ... 含非 CIDR 行、重复行，或去重后少于 N 条。` | 上游列表被截断或格式变化 | 检查 `cdnip.d/` 对应文件；必要时手工修 `akamai.txt` |
 
