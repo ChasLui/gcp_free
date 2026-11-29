@@ -1,0 +1,42 @@
+name: geoip
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: geoip
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.26"
+          cache: false
+
+      - name: Rebuild cdnip.txt and geoip.dat
+        run: bash scripts/build_geoip.sh --fetch
+
+      - name: Verify checksum
+        run: sha256sum -c geoip.dat.sha256sum
+
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- cdnip.txt cdnip.d geoip.dat geoip.dat.sha256sum; then
+            echo "no changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cdnip.txt cdnip.d geoip.dat geoip.dat.sha256sum
+          git commit -m "chore(geoip): 自动更新 cdnip 与 geoip.dat"
+          git push

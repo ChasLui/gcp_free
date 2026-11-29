@@ -158,16 +158,29 @@ crontab 追加两条：
 
 ## 本地辅助文件
 
-四个脚本之外还有三类文件参与部署，都在仓库根目录：
+四个脚本之外还有几类文件参与部署：
 
 | 文件 | 谁在用 | 作用 |
 | --- | --- | --- |
-| `cdnip.txt` | 菜单 `[4]` 的出站拒绝规则、`config.dae` 的路由规则 | 53 个 CDN 网段，每行一个 CIDR，行尾可带空白 |
+| `cdnip.txt` | 菜单 `[4]` 的出站拒绝规则、`config.dae` 的路由规则 | 55 个 CDN 网段，每行一个 CIDR；**由脚本生成，不要手改** |
+| `cdnip.d/akamai.txt`、`cloudflare.txt`、`fastly.txt` | `scripts/build_geoip.sh` | 三家 CDN 的网段分片，`cdnip.txt` 是三者按此顺序拼接的结果 |
 | `geoip.dat`、`geoip.dat.sha256sum` | `scripts/dae.sh` 下载到 `/usr/local/share/dae/` | 自定义的 v2ray GeoIP 库，内含 `cdnip` 类别 |
 | `geoip_config.json` | 生成 `geoip.dat` 时使用 | 声明输入是 `cdnip.txt`，输出是 v2ray GeoIP 格式 |
 
 **为什么自己生成 `geoip.dat`**：`config.dae` 里的 `dip(geoip:cdnip) -> my_group` 需要一个名为 `cdnip` 的类别，而 `cdnip.txt` 是本仓库自带的网段清单。于是用 `geoip_config.json` 把它编译成 v2ray 格式的自定义库，再由 `dae.sh` 下载覆盖。
 
-仓库只提交生成产物，生成器本身不在这里。改 `cdnip.txt` 后需要外部工具重新生成 `geoip.dat` 并更新 `.sha256sum`，否则两份数据会不一致。同一个 `cdnip.txt` 还有第二个消费点：菜单 `[4]` 的出站拒绝规则。两条路径共用一份网段，改一处必须改另一处。
+**生成链路**：`scripts/build_geoip.sh` 拼接三份分片得到 `cdnip.txt`，调用 `github.com/v2fly/geoip`（版本由 `GEOIP_VERSION` 固定，当前 `202611080027`）生成 `geoip.dat`，再写 `geoip.dat.sha256sum`。省略参数只重算本地文件；加 `--fetch` 会先从官方地址刷新两个可以自动获取的分片：
+
+| 分片 | 来源 | 更新方式 |
+| --- | --- | --- |
+| `cdnip.d/cloudflare.txt` | `https://www.cloudflare.com/ips-v4` | 自动，纯文本 |
+| `cdnip.d/fastly.txt` | `https://api.fastly.com/public-ip-list` 的 `addresses`，只取 IPv4 | 自动，JSON |
+| `cdnip.d/akamai.txt` | 手工维护的 2024-01 快照 | 手动 |
+
+Akamai 没有可靠的机器源：官方 CIDR 压缩包只覆盖 19 条中的 6 条，AS20940 的 announced prefixes 有近 4000 条且语义不同。因此这一份保持人工更新，其余两份交给自动任务。
+
+**自动化**：`.github/workflows/geoip.yml` 每周一 03:17 UTC 跑一次 `--fetch` 全流程，`sha256sum -c` 自检通过后，有变化就提交并推回 `master`，没变化直接结束。`workflow_dispatch` 可手动触发。bot 推送不会触发 `ci.yml`（GitHub 对 `GITHUB_TOKEN` 触发的 `push` 抑制工作流），所以这个 workflow 自己做了校验。fork 仓库的定时任务默认关闭，需要在 Actions 页面手动启用。
+
+同一个 `cdnip.txt` 有两个消费点：菜单 `[4]` 的出站拒绝规则，以及 `geoip.dat` 里的 `cdnip` 类别。改分片后两者都会跟着变，不需要分别处理。
 
 `gcp_ips.py` 是本地工具，不参与远端部署。它读取 `https://www.gstatic.com/ipranges/cloud.json`，筛出 `us-west1`、`us-central1`、`us-east1` 三个免费区域的 IPv4 段，用 `ipaddress.collapse_addresses` 合并相邻与包含关系，打印合并后的 CIDR 列表。

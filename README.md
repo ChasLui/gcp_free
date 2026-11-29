@@ -106,6 +106,12 @@ export GCP_FREE_BRANCH=master
 
 两个变量对 `gcp.py` 与 `scripts/dae.sh` 同时生效。注意 `gcp.py` 用 `sudo bash` 下发脚本，环境变量不会传递到远端，因此 `dae.sh` 的覆盖只在直接执行 `curl … | sudo -E bash` 时起作用；默认值已指向本仓库，正常使用无需设置。
 
+## GeoIP 自动更新
+
+`cdnip.txt`、`geoip.dat`、`geoip.dat.sha256sum` 由 `scripts/build_geoip.sh` 生成，不要手改。分片放在 `cdnip.d/`：Cloudflare 与 Fastly 两份由脚本 `--fetch` 从官方地址刷新，Akamai 一份人工维护。
+
+`.github/workflows/geoip.yml` 每周一自动跑一次全流程，有变化就提交回 `master`，没变化直接结束。手动触发：`gh workflow run geoip.yml`。
+
 ## 开发校验
 
 ```bash
