@@ -8,7 +8,7 @@
 
 ## 不变量
 
-1. `gcp.py` 的 `GITHUB_REPO` 与 `scripts/dae.sh` 的 `geoip_url` 必须指向本 fork（`ChasLui/gcp_free`），并支持 `GCP_FREE_REPO` 覆盖。改动任一处时同步另一处。
+1. `gcp.py` 的 `GITHUB_REPO`/`GITHUB_BRANCH` 与 `scripts/dae.sh` 的 `geoip_url` 必须指向本 fork（`ChasLui/gcp_free`），并支持 `GCP_FREE_REPO`/`GCP_FREE_BRANCH` 覆盖。改动任一处时同步另一处，分支变量也要同步。
 2. 流量监控读取 `vnstat --oneline b` 的第 10 个字段（当月 TX），不是第 5 个字段（当日 TX）。两个监控脚本必须一致。
 3. 脚本内的 heredoc 生成 `/root/check_traffic.sh` 与 `/root/reset_network.sh`。heredoc 内的变量必须写成 `\$`，保持外层不展开。
 4. 远程脚本以 root 执行，保留 root 检查。

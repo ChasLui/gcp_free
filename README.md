@@ -80,6 +80,8 @@ export GCP_FREE_REPO=owner/repo
 export GCP_FREE_BRANCH=master
 ```
 
+两个变量对 `gcp.py` 与 `scripts/dae.sh` 同时生效。注意 `gcp.py` 用 `sudo bash` 下发脚本，环境变量不会传递到远端，因此 `dae.sh` 的覆盖只在直接执行 `curl … | sudo -E bash` 时起作用；默认值已指向本仓库，正常使用无需设置。
+
 ## 开发校验
 
 ```bash
