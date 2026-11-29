@@ -183,6 +183,8 @@ Akamai 没有可靠的机器源：官方 CIDR 压缩包只覆盖 19 条中的 6 
 
 **自动化**：`.github/workflows/geoip.yml` 每周一 03:17 UTC 跑一次 `--fetch` 全流程，`sha256sum -c` 自检通过后，有变化就提交并推回 `master`，没变化直接结束。`workflow_dispatch` 可手动触发。bot 推送不会触发 `ci.yml`（GitHub 对 `GITHUB_TOKEN` 触发的 `push` 抑制工作流），所以这个 workflow 自己做了校验。fork 仓库的定时任务默认关闭，需要在 Actions 页面手动启用。
 
+**定时任务会休眠**：GitHub 在公开仓库连续 60 天没有仓库活动后停用定时任务，仅由 `GITHUB_TOKEN` 产生的运行不算活动。如果两个月内上游列表都没变，这个每周任务会被关掉。被停用后到 Actions 页面点一次重新启用即可，之后的工作流运行与每次推送到仓库都会重新计算活动时间。
+
 同一个 `cdnip.txt` 有两个消费点：菜单 `[4]` 的出站拒绝规则，以及 `geoip.dat` 里的 `cdnip` 类别。改分片后两者都会跟着变，不需要分别处理。
 
 `gcp_ips.py` 是本地工具，不参与远端部署。它读取 `https://www.gstatic.com/ipranges/cloud.json`，筛出 `us-west1`、`us-central1`、`us-east1` 三个免费区域的 IPv4 段，用 `ipaddress.collapse_addresses` 合并相邻与包含关系，打印合并后的 CIDR 列表。

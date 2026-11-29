@@ -18,11 +18,14 @@ fi
 check_shard() {
   local file=$1 minimum=$2
   if ! awk -v min="$minimum" '
-    /^([0-9]{1,3}\.){3}[0-9]{1,3}\/(3[0-2]|[12]?[0-9])$/ { count++; next }
+    /^([0-9]{1,3}\.){3}[0-9]{1,3}\/(3[0-2]|[12]?[0-9])$/ {
+      if ($0 in seen) { bad = 1 } else { seen[$0] = 1; count++ }
+      next
+    }
     { bad = 1 }
     END { exit (bad || count < min) }
   ' "$file"; then
-    echo "[错误] 分片 $file 含有非 CIDR 行，或行数少于 $minimum。" >&2
+    echo "[错误] 分片 $file 含非 CIDR 行、重复行，或去重后少于 $minimum 条。" >&2
     exit 1
   fi
 }

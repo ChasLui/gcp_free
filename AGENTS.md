@@ -13,7 +13,7 @@
 3. 脚本内的 heredoc 生成 `/root/check_traffic.sh` 与 `/root/reset_network.sh`。heredoc 内的变量必须写成 `\$`，保持外层不展开。
 4. 远程脚本以 root 执行，保留 root 检查。
 5. 改动菜单项、远程脚本行为或流量口径时，同步 `docs/` 对应文件。文档写调用与路径，不写实现流水账。
-6. 依赖统一走 `uv run --no-project --with-requirements requirements.txt`，不在仓库内建 venv。`start.sh` 是唯一入口，`gcp.py` 的缺库提示与文档里的命令必须与它一致。
+6. 依赖统一走 `uv run --no-project --with-requirements requirements.txt`，不在仓库内建 venv。`start.sh` 是标准入口，`gcp.py` 的缺库提示、README 手动命令与 `start.sh` 三者必须保持一致。
 7. `cdnip.txt`、`geoip.dat`、`geoip.dat.sha256sum` 由 `scripts/build_geoip.sh` 生成，不手改。`cdnip.d/akamai.txt` 是唯一人工维护的分片，其余两片由 `--fetch` 从官方地址刷新。
 
 ## 校验

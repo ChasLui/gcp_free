@@ -124,7 +124,7 @@ python -c "import json; json.load(open('.devcontainer/devcontainer.json'))"
 docker build -t gcp-free .
 ```
 
-CI 在每次 push 与 PR 时运行同一套检查，见 `.github/workflows/ci.yml`；lint 通过后再构建镜像。
+CI 在推送到 `master` 与发起 PR 时运行同一套检查，见 `.github/workflows/ci.yml`；lint 通过后再构建镜像（PR 只构建，不推送 ghcr）。
 
 ## 常见问题
 
