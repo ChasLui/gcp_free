@@ -21,8 +21,18 @@ jobs:
         run: |
           shellcheck start.sh scripts/*.sh
           bash -n start.sh scripts/apt.sh scripts/net_iptables.sh \
-            scripts/net_shutdown.sh
+            scripts/net_shutdown.sh scripts/build_geoip.sh
           sh -n scripts/dae.sh
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.26"
+          cache: false
+
+      - name: Workflow lint
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          "$(go env GOPATH)/bin/actionlint"
 
       - name: Dockerfile lint
         uses: hadolint/hadolint-action@v3.1.0

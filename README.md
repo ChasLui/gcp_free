@@ -129,6 +129,7 @@ shellcheck start.sh scripts/*.sh
 bash -n start.sh scripts/*.sh
 ruff check .
 markdownlint-cli2 '**/*.md'
+actionlint .github/workflows/*.yml
 hadolint Dockerfile
 python -c "import json; json.load(open('.devcontainer/devcontainer.json'))"
 docker build -t gcp-free .

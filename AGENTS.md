@@ -25,6 +25,7 @@ shellcheck start.sh scripts/*.sh
 bash -n start.sh scripts/*.sh
 sh -n scripts/dae.sh
 ruff check .
+actionlint .github/workflows/*.yml
 markdownlint-cli2 '**/*.md'
 hadolint Dockerfile
 python3 -c "import json; json.load(open('.devcontainer/devcontainer.json'))"
