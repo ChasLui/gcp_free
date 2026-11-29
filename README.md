@@ -1,5 +1,7 @@
 # GCP Free 工具集
 
+[![ci](https://github.com/ChasLui/gcp_free/actions/workflows/ci.yml/badge.svg)](https://github.com/ChasLui/gcp_free/actions/workflows/ci.yml)
+
 用于管理 GCP 免费实例的脚本集合，提供创建实例、刷 AMD CPU、配置防火墙、换源、安装 dae，以及远程安装流量监控脚本等功能。
 
 创建免费实例需要绑定结算账号，也就是说目前应该处于试用赠金或者付费账号状态。
@@ -27,11 +29,12 @@ cd ~/gcp_free && bash start.sh
 
 - 已安装 Google Cloud SDK（`gcloud`）
 - 已登录并具备对应项目权限，建议先执行 `gcloud auth application-default login`
-- Python 3
+- [uv](https://docs.astral.sh/uv/)：解析并缓存 Python 依赖
+- Python 3：由 uv 在 PATH 中查找，找不到时自行下载。用 mise 时仓库根的 `.mise.toml` 已固定 `python` 3.13 与 `uv` 0.11，首次进入目录需执行一次 `mise trust`。
 
 ## 本地运行
 
-使用 `start.sh` 自动初始化环境：
+使用 `start.sh`：
 
 ```bash
 bash start.sh
@@ -40,20 +43,33 @@ bash start.sh
 首次运行会：
 
 1. 启用所需 GCP API
-2. 创建并进入 venv
-3. 按 `requirements.txt` 安装依赖
-4. 执行 `gcp.py`
+2. 用 `uv run` 按 `requirements.txt` 准备依赖环境
+3. 执行 `gcp.py`
 
-再次运行只会进入 venv 并执行 `gcp.py`。
+再次运行只做第 3 步，依赖直接命中 uv 缓存。
 
 ## 手动运行
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python gcp.py
+uv run --no-project --with-requirements requirements.txt python gcp.py
 ```
+
+不建 venv。uv 把环境缓存在自己的目录，路径含冒号（例如 `~/.x-repo/github.com/git@github.com:ChasLui/...`）也不会触发 Python 3.13 的 venv 路径限制。
+
+## Docker
+
+镜像从 `python:3.13-slim` 起步，再装 `google-cloud-cli` 与 `uv`，构建时把 `requirements.txt` 的依赖烘焙进 uv 缓存，启动不联网装包。基础镜像与 gcloud 包都有 arm64 与 amd64 版本，Apple Silicon 上无需模拟层。代价是首次构建约 7 分钟、镜像约 300 MB，大头是 90 MB 的 gcloud 安装包；之后改代码只重建最后的 `COPY` 层。
+
+```bash
+docker build -t gcp-free .
+docker run --rm -it -v ~/.config/gcloud:/root/.config/gcloud gcp-free
+```
+
+挂载 `~/.config/gcloud` 复用宿主机已有的 gcloud 登录与 ADC，避免容器内重新认证。
+
+`master` 分支的 CI 在 lint 通过后构建镜像并推到 `ghcr.io/chaslui/gcp_free`（标签为 `latest` 与短 commit sha），PR 只构建不推送。推送需要仓库的 Actions 权限能写 Packages（Settings → Actions → General 里选 Read and write）；推到 ghcr 的包默认私有，要公开拉取需在 Packages 设置里改成 public，私有状态下先 `docker login ghcr.io`。不发布也能用：直接本地 `docker build`。
+
+仓库带 `.devcontainer/devcontainer.json`，用 VS Code 或 Dev Containers CLI 打开时自动构建同一镜像，并挂载同一目录。它用 `build` 而不是引用 ghcr 镜像，因此不需要包权限，改 Dockerfile 立即生效。
 
 ## 文档
 
@@ -94,13 +110,17 @@ export GCP_FREE_BRANCH=master
 
 ```bash
 shellcheck start.sh scripts/*.sh
+bash -n start.sh scripts/*.sh
 ruff check .
 markdownlint-cli2 '**/*.md'
-bash -n start.sh scripts/*.sh
+hadolint Dockerfile
+python -c "import json; json.load(open('.devcontainer/devcontainer.json'))"
+docker build -t gcp-free .
 ```
 
-CI 在每次 push 与 PR 时运行同样的检查，见 `.github/workflows/ci.yml`。
+CI 在每次 push 与 PR 时运行同一套检查，见 `.github/workflows/ci.yml`；lint 通过后再构建镜像。
 
 ## 常见问题
 
-- 如果 `start.sh` 报错提示未找到 venv，可删除 `.gcp_free_initialized` 后重新初始化。
+- `start.sh` 报「未找到 uv」时安装 uv，或直接用 `uv run --no-project --with-requirements requirements.txt python gcp.py`。
+- 初始化中断后要重来：删掉 `.gcp_free_initialized` 再运行。

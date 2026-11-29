@@ -11,8 +11,8 @@ try:
     from google.cloud import resourcemanager_v3
 except ImportError:
     print("【错误】缺少必要的 Python 库。")
-    print("请先在终端运行以下命令安装：")
-    print("pip install -r requirements.txt")
+    print("请用 start.sh 启动，或直接执行：")
+    print("uv run --no-project --with-requirements requirements.txt python gcp.py")
     sys.exit(1)
 
 GITHUB_REPO = os.environ.get("GCP_FREE_REPO", "ChasLui/gcp_free")

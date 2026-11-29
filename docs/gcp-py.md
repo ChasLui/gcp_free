@@ -388,7 +388,7 @@ URL 前缀由 `GITHUB_RAW_BASE` 拼出，默认 `https://raw.githubusercontent.c
 
 | 位置 | 行为 |
 | --- | --- |
-| 缺 Python 库 | 打印 `pip install -r requirements.txt`，退出码 1 |
+| 缺 Python 库 | 打印 uv 启动命令，退出码 1 |
 | 项目列表为空或调用失败 | 退化为手动输入项目 ID |
 | 可用区列表为空 | 用区域默认可用区 |
 | 实例创建 | operation 有 `error` 时打印；其他异常打印堆栈 |

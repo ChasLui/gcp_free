@@ -41,16 +41,18 @@ flowchart LR
 
 | 步骤 | 命令 | 目的 |
 | --- | --- | --- |
-| 1 | 检查 `gcloud` 与 `python3` | 缺任何一个就退出，避免半初始化 |
+| 1 | 检查 `gcloud` 与 `uv` | 缺任何一个就退出，避免半初始化 |
 | 2 | `gcloud services enable cloudresourcemanager.googleapis.com compute.googleapis.com` | 打开项目 API，否则 SDK 调用报 403 |
-| 3 | 创建或复用 `.venv` | 不污染系统 Python |
-| 4 | `pip install -r requirements.txt` | 安装 `google-cloud-compute` 与 `google-cloud-resource-manager` |
-| 5 | `touch .gcp_free_initialized` | 初始化幂等标记 |
-| 6 | `exec python gcp.py` | 用 `exec` 替换 shell，信号直接传给 Python |
+| 3 | `touch .gcp_free_initialized` | 初始化幂等标记 |
+| 4 | `exec uv run --no-project --with-requirements requirements.txt python gcp.py` | uv 解析依赖并执行；`exec` 让信号直达 Python |
 
-再次运行时读到 `.gcp_free_initialized` 就跳过 2 到 4，只进 venv 再执行。`.venv` 存在但缺少 `bin/activate` 时会用 `python3 -m venv --clear` 重建，修复上次中断留下的半成品。
+再次运行时读到 `.gcp_free_initialized` 就跳过第 2 步，直接用 uv 执行。
 
-**为什么要标记文件**：`gcloud services enable` 与 `pip install` 都是网络操作，每次启动都跑会明显变慢。标记文件失败时手动 `rm .gcp_free_initialized` 即可重来。
+**为什么不建 venv**：`uv run` 把依赖环境放在 uv 自己的缓存目录，按 `requirements.txt` 的内容寻址。同一份依赖第二次运行约 0.2 秒，冷启动首次安装约 8 秒。不落地到仓库也顺带绕开 Python 3.13 的 venv 路径限制：该版本在目标路径含 `:` 时直接抛 `ValueError`，而工作区路径可能是 `~/.x-repo/github.com/git@github.com:<owner>/<repo>.git`。
+
+**Python 从哪来**：uv 先找 PATH 里的 `python3`（mise 管理的版本即可），找不到时自己下载。因此 `start.sh` 不再单独检查 Python。
+
+**为什么要标记文件**：`gcloud services enable` 是网络操作，每次启动都跑会明显变慢。标记文件失效时手动 `rm .gcp_free_initialized` 即可重来。
 
 ## 认证
 

@@ -1,0 +1,9 @@
+.git
+.github
+.devcontainer
+.venv
+__pycache__
+.ruff_cache
+.gcp_free_initialized
+docs
+*.md
