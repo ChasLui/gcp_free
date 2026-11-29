@@ -55,6 +55,14 @@ pip install -r requirements.txt
 python gcp.py
 ```
 
+## 文档
+
+根目录这份 README 只覆盖上手。原理与逐条命令说明在 [`docs/`](docs/README.md)：
+
+- [docs/gcp-py.md](docs/gcp-py.md)：每个菜单命令与子命令的调用细节和设计取舍
+- [docs/scripts.md](docs/scripts.md)：四个远端脚本改了什么，流量口径怎么算
+- [docs/architecture.md](docs/architecture.md)：启动、认证、下发链路与远端落盘位置
+
 ## 脚本说明
 
 - `gcp.py`: 主控制脚本
@@ -67,9 +75,9 @@ python gcp.py
 
 ## 流量监控口径
 
-两个监控脚本都读取 `vnstat --oneline b` 的第 10 个字段，即**当月出站流量**，阈值 180 GB。GCP 免费额度按自然月计算，与月度口径一致。
+两个监控脚本都读取 `vnstat --oneline b` 的第 10 个字段，即**当月出站流量**，阈值 180 GB。180 GB 对应 Standard Tier 每个区域每月 200 GB 的免费出站额度，创建实例时选的 `STANDARD` 网络层就是为它。
 
-两者都会在触发后重置 vnstat 数据库，当月计数归零。
+两者都会重置 vnstat 数据库，但时机不同：`net_shutdown.sh` 在触发关机前重置，`net_iptables.sh` 在每月 1 号 00:00 重置并解锁。差异与全部口径见 [docs/scripts.md](docs/scripts.md)。
 
 ## 分发源
 
@@ -87,7 +95,7 @@ export GCP_FREE_BRANCH=master
 ```bash
 shellcheck start.sh scripts/*.sh
 ruff check .
-markdownlint-cli2 '*.md'
+markdownlint-cli2 '**/*.md'
 bash -n start.sh scripts/*.sh
 ```
 

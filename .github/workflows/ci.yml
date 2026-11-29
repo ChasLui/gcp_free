@@ -39,4 +39,4 @@ jobs:
           node-version: "20"
 
       - name: Markdown lint
-        run: npx --yes markdownlint-cli2 '*.md'
+        run: npx --yes markdownlint-cli2 '**/*.md'

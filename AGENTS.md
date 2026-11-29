@@ -12,6 +12,7 @@
 2. 流量监控读取 `vnstat --oneline b` 的第 10 个字段（当月 TX），不是第 5 个字段（当日 TX）。两个监控脚本必须一致。
 3. 脚本内的 heredoc 生成 `/root/check_traffic.sh` 与 `/root/reset_network.sh`。heredoc 内的变量必须写成 `\$`，保持外层不展开。
 4. 远程脚本以 root 执行，保留 root 检查。
+5. 改动菜单项、远程脚本行为或流量口径时，同步 `docs/` 对应文件。文档写调用与路径，不写实现流水账。
 
 ## 校验
 
@@ -22,7 +23,7 @@ shellcheck start.sh scripts/*.sh
 bash -n start.sh scripts/*.sh
 sh -n scripts/dae.sh
 ruff check .
-markdownlint-cli2 '*.md'
+markdownlint-cli2 '**/*.md'
 ```
 
 CI 见 `.github/workflows/ci.yml`。
